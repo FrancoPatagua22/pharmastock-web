@@ -1,12 +1,12 @@
 // Generado por scripts/generar-sw.mjs — NO editar a mano.
-const VERSION = "3b863734056d"
+const VERSION = "ab48bae5e95f"
 const NOMBRE_CACHE = 'pharmastock-cache-' + VERSION
 const ARCHIVOS_PRECACHE = [
-  "assets/exceljs.min-psacykam.js",
-  "assets/html2canvas-DYXsLGvb.js",
-  "assets/index-BNS-LdgR.js",
+  "assets/exceljs.min-GLIW3e4q.js",
+  "assets/html2canvas-CYsa-yey.js",
   "assets/index-CLMcFw5-.css",
-  "assets/index.es-BQZrgQH9.js",
+  "assets/index-DYSLrbHj.js",
+  "assets/index.es-DYQictbc.js",
   "assets/purify.es-DuRL7t6i.js",
   "favicon.svg",
   "index.html",
