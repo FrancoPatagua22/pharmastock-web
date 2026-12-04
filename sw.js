@@ -56,22 +56,54 @@ self.addEventListener('activate', (event) => {
   )
 })
 
+/**
+ * Bug real (hallado en producción): con el `navigate` cache-first de antes,
+ * una pestaña abierta antes de un deploy quedaba sirviendo el `index.html`
+ * VIEJO para siempre — ni un F5 lo notaba, porque el handler devolvía la
+ * cache sin siquiera consultar la red si ya había algo cacheado. Un hospital
+ * con esta app bajo desarrollo activo (deploys frecuentes) necesita que la
+ * PRÓXIMA carga ya tenga el fix, no "la de después de activarse el nuevo SW
+ * (que a su vez puede tardar otra recarga más)". Con tiempo límite para no
+ * perder el objetivo real de este Service Worker (LAN sin internet real).
+ */
+function fetchConTimeout(request, ms) {
+  return new Promise((resolve, reject) => {
+    const vencido = setTimeout(() => reject(new Error('timeout')), ms)
+    fetch(request, { cache: 'no-store' }).then(
+      (respuesta) => {
+        clearTimeout(vencido)
+        resolve(respuesta)
+      },
+      (err) => {
+        clearTimeout(vencido)
+        reject(err)
+      },
+    )
+  })
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
   if (new URL(request.url).origin !== self.location.origin) return // Supabase/API: nunca interceptar
 
   // HashRouter: cualquier navegación real es SIEMPRE index.html (el ruteo
-  // pasa por el fragmento #, nunca llega al servidor) — cache-first con
-  // fallback a red para no romper si todavía no se precacheó.
+  // pasa por el fragmento #, nunca llega al servidor) — network-first (con
+  // timeout corto) para que la PRÓXIMA carga ya traiga el último deploy sin
+  // depender de que el SW nuevo haya terminado de activarse. Los archivos
+  // (JS/CSS con nombre hasheado) que ese `index.html` fresco referencia y
+  // todavía no estén precacheados se resuelven solos por el fetch-fallback
+  // del handler de assets de abajo. Sin red (o LAN lenta que supera el
+  // timeout): cae a la última copia cacheada, que sigue siendo el objetivo
+  // real de este Service Worker.
   if (request.mode === 'navigate') {
     event.respondWith(
       (async () => {
         const cache = await caches.open(NOMBRE_CACHE)
-        const enCache = await cache.match(URL_INDEX)
-        if (enCache) return enCache
         try {
-          return await fetch(request)
+          const respuesta = await fetchConTimeout(request, 2500)
+          if (respuesta.ok) await cache.put(URL_INDEX, respuesta.clone())
+          return respuesta
         } catch {
           return (await cache.match(URL_INDEX)) ?? Response.error()
         }
